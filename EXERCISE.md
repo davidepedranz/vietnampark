@@ -40,6 +40,79 @@ Answer each one with a single shell pipeline. Write the command and the result; 
 3. **Top 5 deny reasons at the entry gate.** (e.g. `lot_full`, `plate_not_recognized`, `unknown_plate`, ...).
 4. **Top 5 plates that were rejected most often.** Useful for the "who keeps trying to sneak in" report.
 
+### Solution
+
+Answers run against the shipped `assets/sample-api.log`. Each command is a single shell pipeline using only the tools called out in the exercise (`grep`, `sed`, `sort`, `uniq`, `wc`, `awk`). No `jq`, no JSON parser, no SQL.
+
+The point is not the specific pipelines below - many shapes work. The point is to feel how `grep` + `sed` + `sort` + `uniq` compose on structured logs. The numbers below are exact against the shipped log; if you generated your own against the live stack, the values will differ but the queries are the same.
+
+**Q1 - How many gate-entry decisions in total?**
+
+```sh
+grep -c 'event=gate_entry_decision' assets/sample-api.log
+```
+
+```
+2475
+```
+
+`grep -c` counts matching lines directly - no need to pipe through `wc`.
+
+**Q2 - How many were allowed vs denied?**
+
+```sh
+grep -oE 'decision=(allow|deny)' assets/sample-api.log | sort | uniq -c | sort -rn
+```
+
+```
+2461 decision=deny
+  14 decision=allow
+```
+
+`grep -oE` prints only the matched substring (so each line shrinks to `decision=allow` or `decision=deny`), `sort | uniq -c` counts them, and `sort -rn` puts the largest first.
+
+**Q3 - Top 5 deny reasons at the entry gate**
+
+```sh
+grep -oE 'decision=deny_[a-z_]+' assets/sample-api.log | sort | uniq -c | sort -rn | head -5
+```
+
+```
+1723 decision=deny_already_inside
+ 738 decision=deny_unrecognized
+```
+
+Gotcha: a naive `deny_[a-z]*` regex stops at the first underscore and collapses `deny_recognizer_error` into `deny_recognizer`. Use `[a-z_]+` so multi-word reasons survive.
+
+**Q4 - Top 5 plates that were rejected most often**
+
+```sh
+grep 'event=gate_entry_decision' assets/sample-api.log \
+  | grep 'decision=deny' \
+  | grep -oE 'plate=[A-Z0-9]+' \
+  | cut -d= -f2 \
+  | sort | uniq -c | sort -rn | head -5
+```
+
+```
+ 263 LW534DK
+ 253 EB012CX
+ 247 XB145SW
+ 246 JW693MB
+ 244 SA174SS
+```
+
+The first two `grep`s narrow the stream to deny decisions, `grep -oE` extracts just the `plate=...` field, and `cut -d= -f2` strips the prefix so the final report shows plate values only. The "who keeps trying to sneak in" report.
+
+A one-grep variant with `awk` works too if you prefer:
+
+```sh
+awk '/event=gate_entry_decision/ && /decision=deny/ { for (i=1;i<=NF;i++) if ($i ~ /^plate=[A-Z0-9]+$/) print substr($i, 7) }' assets/sample-api.log \
+  | sort | uniq -c | sort -rn | head -5
+```
+
+Same output, different feel - `awk` is friendlier when you start combining fields.
+
 ## Step 2 - Add logs to plate-recognizer
 
 Up to now `plate-recognizer` was a "vendor" stand-in: an opaque service we called over HTTP. As of this exercise we have acquired it, so it is ours to instrument. Open `backend/plate-recognizer/src/plate_recognizer/` and confirm: there is no `_LOGGER.info(...)` anywhere in the routes or services. The plumbing, however, is already in place - `shared/logging.py` configures [structlog](https://www.structlog.org/) to render logfmt on stdout and, because we run this service on the host in `exercise` mode (outside Docker, where Promtail cannot see it), it also installs a `LokiHandler` that pushes log lines directly to Loki. You only need to start emitting events; they will show up in Grafana on their own.
