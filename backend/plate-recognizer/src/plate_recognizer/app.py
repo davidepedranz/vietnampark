@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from prometheus_client import make_asgi_app
 
 from plate_recognizer.dependencies import PlateRecognizerDependencies
 from plate_recognizer.routes.demo_router import create_demo_router
@@ -17,5 +18,10 @@ def create_app(settings: PlateRecognizerSettings) -> FastAPI:
 
     app.include_router(create_recognize_router(dependencies))
     app.include_router(create_demo_router(dependencies))
+
+    # Expose Prometheus metrics. Mounted as an ASGI sub-app so the
+    # prometheus_client default registry is scraped without us needing a
+    # custom route handler.
+    app.mount("/metrics", make_asgi_app())
 
     return app
