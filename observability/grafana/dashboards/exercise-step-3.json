@@ -1,0 +1,87 @@
+{
+  "title": "Exercise - Step 3",
+  "uid": "exercise-step-3",
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": ["exercise", "logs"],
+  "time": { "from": "now-5m", "to": "now" },
+  "timezone": "browser",
+  "refresh": "5s",
+  "templating": { "list": [] },
+  "annotations": { "list": [] },
+  "panels": [
+    {
+      "type": "timeseries",
+      "id": 2,
+      "title": "Request rate (per second)",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate({service=\"plate-recognizer\"} | logfmt | event=\"recognize_request\" [1m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "min": 0 },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": true, "displayMode": "list", "placement": "right" }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 3,
+      "title": "Error rate (per second)",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate({service=\"plate-recognizer\"} | logfmt | event=\"recognize_request\" | outcome=\"error\" [1m]))",
+          "legendFormat": "errors"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "red" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": false }
+      }
+    },
+    {
+      "type": "histogram",
+      "id": 4,
+      "title": "Confidence distribution",
+      "description": "Native histogram panel over the parsed `confidence` field from the `recognize_request` log lines.",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "x": 0, "y": 8, "w": 24, "h": 16 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=\"plate-recognizer\"} | logfmt | event=\"recognize_request\" | outcome=\"ok\" | unwrap confidence",
+          "queryType": "range",
+          "maxLines": 5000
+        }
+      ],
+      "options": {
+        "legend": { "showLegend": false }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": { "mode": "fixed", "fixedColor": "green" },
+          "min": 0
+        },
+        "overrides": []
+      }
+    }
+  ]
+}
