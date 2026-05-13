@@ -1,0 +1,202 @@
+# VietnamPark - full stack for live demos.
+#
+# `docker compose up` brings up everything: the four app services, PostgreSQL,
+# Prometheus, Grafana, Loki, Promtail, and Alertmanager. Synthetic traffic is
+# driven from the backoffice (POST /api/demo/load/*), not a separate container.
+
+name: vietnampark
+
+x-app-env: &app-env
+  VIETNAM_PARK_DATABASE_URL: postgresql://postgres:postgres@postgresql:5432/vietnampark
+  VIETNAM_PARK_PLATE_RECOGNIZER_URL: http://plate-recognizer:8004
+  VIETNAM_PARK_WORKER_URL: http://worker:8003
+  VIETNAM_PARK_GATE_API_KEY: demo-only-not-secure
+  VIETNAM_PARK_LOG_LEVEL: INFO
+
+networks:
+  app:
+  observability:
+
+volumes:
+  postgresql-data:
+  prometheus-data:
+  grafana-data:
+  loki-data:
+
+services:
+  postgresql:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: vietnampark
+    # PostgreSQL 18+ stores data under a major-version subdirectory
+    # (`/var/lib/postgresql/18/docker`). Mount the parent so pg_upgrade
+    # has both major directories visible if we ever cross versions.
+    volumes:
+      - postgresql-data:/var/lib/postgresql
+    # Published on a non-standard host port to avoid colliding with any
+    # local PostgreSQL or SSH tunnel the developer might already have on
+    # 5432. The container still listens on 5432 internally.
+    ports:
+      - "55432:5432"
+    networks: [app]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vietnampark"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: core/Dockerfile
+    image: vietnampark-core
+    command: [api]
+    environment:
+      <<: *app-env
+      VIETNAM_PARK_API_PORT: "8002"
+      VIETNAM_PARK_SENTRY_DSN: ${VIETNAM_PARK_SENTRY_DSN:-}
+    # The /api/demo/seed handler reads the plate manifest the frontend
+    # also imports. Seed walks parents[6] from
+    # /app/core/src/core/shared/db/seed.py which lands at /, so the
+    # file has to live at /frontend/src/lib/. The load runner reads the
+    # same manifest plus the PNG fixtures next to it, so gate spikes hit
+    # real recognizable plates instead of always falling back to "unknown".
+    volumes:
+      - ./frontend/src/lib/plates.json:/frontend/src/lib/plates.json:ro
+      - ./frontend/src/assets/plates:/frontend/src/assets/plates:ro
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    expose:
+      - "8002"
+    ports:
+      - "8002:8002"
+    networks: [app, observability]
+
+  worker:
+    # Reuses the image built by the `api` service (same Dockerfile, same tag).
+    # Declaring `build:` here too races compose-bake into a "image already
+    # exists" error when both targets try to import in parallel.
+    image: vietnampark-core
+    command: [worker]
+    environment:
+      <<: *app-env
+      VIETNAM_PARK_WORKER_PORT: "8003"
+      VIETNAM_PARK_WORKER_INTERVAL_SECONDS: "2"
+      VIETNAM_PARK_SENTRY_DSN: ${VIETNAM_PARK_SENTRY_DSN:-}
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      api:
+        condition: service_started
+    expose:
+      - "8003"
+    ports:
+      - "8003:8003"
+    networks: [app, observability]
+
+  plate-recognizer:
+    build:
+      context: ./backend
+      dockerfile: plate-recognizer/Dockerfile
+    image: vietnampark-plate-recognizer
+    environment:
+      VIETNAM_PARK_PLATE_RECOGNIZER_PORT: "8004"
+    expose:
+      - "8004"
+    ports:
+      - "8004:8004"
+    networks: [app]
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+    image: vietnampark-frontend
+    ports:
+      - "8001:8001"
+    depends_on:
+      - api
+    networks: [app]
+
+  discovery:
+    # Tiny static "front door" page listing every service URL. Lecture
+    # audience hits http://localhost:8000 and sees the index.
+    image: nginx:alpine
+    volumes:
+      - ./discovery/index.html:/usr/share/nginx/html/index.html:ro
+    ports:
+      - "8000:80"
+    networks: [app, observability]
+
+  prometheus:
+    image: prom/prometheus:v3.11.3
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks: [observability]
+
+  grafana:
+    image: grafana/grafana:13.0.1-security-01
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_DISABLE_SIGNOUT_MENU: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+    # Grafana needs the `app` network to query PostgreSQL directly (the
+    # analytics `events` table is a first-class datasource for the lecture).
+    networks: [observability, app]
+
+  loki:
+    image: grafana/loki:3.7.2
+    command: -config.file=/etc/loki/loki-config.yml
+    volumes:
+      - ./observability/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    ports:
+      - "3100:3100"
+    networks: [observability]
+
+  promtail:
+    image: grafana/promtail:3.6.11
+    command: -config.file=/etc/promtail/promtail-config.yml
+    volumes:
+      - ./observability/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    depends_on:
+      - loki
+    networks: [observability]
+
+  alertmanager:
+    image: prom/alertmanager:v0.32.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+    volumes:
+      - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "9093:9093"
+    networks: [observability]

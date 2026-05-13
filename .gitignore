@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ty_cache/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Local env overrides
+.env
+.env.local
+.env.*.local
+
+# Local scratch / tool state
+ideas.md
+.claude/settings.local.json
+
+# uv
+uv.lock.local

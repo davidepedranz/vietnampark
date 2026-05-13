@@ -1,0 +1,41 @@
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      # Matches scrape_interval in observability/prometheus/prometheus.yml.
+      # Grafana uses this as the floor for $__rate_interval; if it stays at
+      # the 15s default, rate() windows blow up to 60s and short demo spikes
+      # get smoothed away.
+      timeInterval: "2s"
+
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+
+  # Read-only PostgreSQL datasource so Grafana can query the analytics
+  # `events` table directly. Same demo credentials as everything else;
+  # acceptable here because the whole stack is a teaching artifact.
+  - name: PostgreSQL
+    uid: postgresql
+    type: postgres
+    access: proxy
+    url: postgresql:5432
+    user: postgres
+    secureJsonData:
+      password: postgres
+    jsonData:
+      database: vietnampark
+      sslmode: disable
+      postgresVersion: 1800
+      timescaledb: false
+    editable: false

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VietnamPark - service index</title>
+</head>
+<body>
+<h1>VietnamPark</h1>
+<p>Live-demo stack for the UniTN observability lecture. Pick a surface:</p>
+
+<h2>Application</h2>
+<ul>
+  <li><a href="http://localhost:8001">Frontend</a> - http://localhost:8001</li>
+  <li><a href="http://localhost:8002/docs">API</a> - http://localhost:8002 (FastAPI docs at /docs)</li>
+  <li><a href="http://localhost:8003">Worker</a> - http://localhost:8003</li>
+  <li><a href="http://localhost:8004">Plate recognizer</a> - http://localhost:8004</li>
+</ul>
+
+<h2>Data</h2>
+<ul>
+  <li>PostgreSQL - localhost:55432 (database <code>vietnampark</code>, user <code>postgres</code>, password <code>postgres</code>)</li>
+</ul>
+
+<h2>Observability</h2>
+<ul>
+  <li><a href="http://localhost:3000">Grafana</a> - http://localhost:3000 (anonymous viewer; admin/admin to edit)</li>
+  <li><a href="http://localhost:9090">Prometheus</a> - http://localhost:9090</li>
+  <li><a href="http://localhost:3100/services">Loki</a> - http://localhost:3100/services (Loki has no UI; this lists its internal modules)</li>
+  <li><a href="http://localhost:9093">Alertmanager</a> - http://localhost:9093</li>
+</ul>
+</body>
+</html>

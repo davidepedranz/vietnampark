@@ -1,0 +1,41 @@
+# Exercise override: the whole stack runs in Docker except for
+# plate-recognizer, which the student runs on the host (typically while
+# hacking on the recognizer itself).
+#
+#   mise run exercise
+#
+# The plate-recognizer container is parked on the `donotstart` profile;
+# the api and worker containers are pointed at host.docker.internal so
+# they can reach the host-side recognizer on port 8004.
+
+services:
+  plate-recognizer:
+    profiles: [donotstart]
+
+  api:
+    environment:
+      VIETNAM_PARK_PLATE_RECOGNIZER_URL: http://host.docker.internal:8004
+    extra_hosts:
+      # Linux compatibility: macOS/Windows resolve host.docker.internal
+      # automatically, Linux needs this hint.
+      - "host.docker.internal:host-gateway"
+
+  worker:
+    environment:
+      VIETNAM_PARK_PLATE_RECOGNIZER_URL: http://host.docker.internal:8004
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Prometheus also needs to reach the host-side plate-recognizer to scrape
+  # /metrics, so we swap in a variant of prometheus.yml that points the
+  # plate-recognizer job at host.docker.internal:8004 and add the host-gateway
+  # mapping for Linux.
+  prometheus:
+    command:
+      - --config.file=/etc/prometheus/prometheus.exercise.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./observability/prometheus/prometheus.exercise.yml:/etc/prometheus/prometheus.exercise.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

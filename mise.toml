@@ -1,0 +1,112 @@
+[tools]
+python = "3.14"
+node = "24"
+pnpm = "11.1.1"
+uv = "0.11.14"
+
+# Default env for host-side development. These match the ports compose
+# publishes, so `mise run dev` (api on host, everything else in compose)
+# works out of the box. Backend services share the VIETNAM_PARK_ prefix
+# and ignore unknown keys, so we can list every service's settings here.
+[env]
+VIETNAM_PARK_DATABASE_URL = "postgresql://postgres:postgres@localhost:55432/vietnampark"
+VIETNAM_PARK_PLATE_RECOGNIZER_URL = "http://localhost:8004"
+VIETNAM_PARK_WORKER_URL = "http://localhost:8003"
+VIETNAM_PARK_GATE_API_KEY = "demo-only-not-secure"
+# Every backend service has a dedicated port: api 8002, worker 8003,
+# plate-recognizer 8004. The config path is overridden to the in-repo
+# file because the container default is /app/config.json.
+VIETNAM_PARK_PLATE_RECOGNIZER_PORT = "8004"
+VIETNAM_PARK_API_PORT = "8002"
+VIETNAM_PARK_WORKER_PORT = "8003"
+VIETNAM_PARK_PLATE_RECOGNIZER_CONFIG_PATH = "{{config_root}}/backend/plate-recognizer/config.json"
+
+# Sentry DSNs. Public identifiers (the frontend DSN is shipped in the JS
+# bundle), so committing them is fine. The backend var uses the
+# VIETNAM_PARK_ prefix because that is what `Settings` (pydantic) reads;
+# the frontend var uses the VITE_ prefix because that is what Vite exposes
+# via `import.meta.env`.
+VIETNAM_PARK_SENTRY_DSN = "https://7a5ca4fc5533f8a29e9b84a68d753173@o4511378891472896.ingest.de.sentry.io/4511378895208529"
+VITE_SENTRY_DSN = "https://7a5ca4fc5533f8a29e9b84a68d753173@o4511378891472896.ingest.de.sentry.io/4511378895208529"
+
+[tasks."backend:setup"]
+description = "Install backend dependencies (uv sync)"
+dir = "backend"
+run = "uv sync --all-packages"
+
+[tasks."frontend:setup"]
+description = "Install frontend dependencies (pnpm install)"
+dir = "frontend"
+run = "pnpm install --frozen-lockfile"
+
+[tasks.setup]
+description = "Install all project dependencies (backend + frontend)"
+depends = ["backend:setup", "frontend:setup"]
+
+[tasks."backend:lint"]
+description = "Lint backend (ruff + ty)"
+dir = "backend"
+run = "uv run ruff check . && uv run ruff format --check . && uv run ty check"
+
+[tasks."frontend:lint"]
+description = "Lint frontend (eslint + biome + tsc)"
+dir = "frontend"
+run = "pnpm lint && pnpm exec biome check . && pnpm typecheck"
+
+[tasks.lint]
+description = "Lint backend + frontend"
+depends = ["backend:lint", "frontend:lint"]
+
+[tasks."backend:fix"]
+description = "Format and autofix backend"
+dir = "backend"
+run = "uv run ruff format . && uv run ruff check --fix ."
+
+[tasks."frontend:fix"]
+description = "Autofix frontend (biome write)"
+dir = "frontend"
+run = "pnpm exec biome check --write ."
+
+[tasks.fix]
+description = "Autofix backend + frontend"
+depends = ["backend:fix", "frontend:fix"]
+
+# --- Run modes -------------------------------------------------------
+#
+# Three flavours of the stack, ordered by how much runs on the host:
+#
+#   mise run lecture    everything in Docker (the canonical demo image)
+#   mise run exercise   everything in Docker except plate-recognizer
+#   mise run dev        only PostgreSQL + observability in Docker, app on host
+#
+# `dev` and `exercise` share the same supervision pattern: bring compose
+# up detached, fan out a handful of host processes, and tear everything
+# down on Ctrl-C (or if any child dies). The shared bits live in
+# docker/run-host-stack.sh.
+
+[tasks.lecture]
+description = "Run the entire stack in Docker (the canonical demo setup)."
+run = "exec docker compose -f docker-compose.yml up --build"
+
+[tasks.reset]
+description = "Take the whole stack down and wipe its named volumes (PostgreSQL, Prometheus, Grafana, Loki)."
+run = "docker compose down -v --remove-orphans"
+
+[tasks.exercise]
+description = "Run everything in Docker except plate-recognizer, which runs on the host."
+shell = "bash -c"
+run = """
+exec docker/run-host-stack.sh exercise \\
+  plate-recognizer:'uv run --package plate-recognizer python -m plate_recognizer.main'
+"""
+
+[tasks.dev]
+description = "Run the whole app on the host; only PostgreSQL + observability stay in Docker."
+shell = "bash -c"
+run = """
+exec docker/run-host-stack.sh dev \\
+  api:'uv run --package core python -m core.main api' \\
+  worker:'uv run --package core python -m core.main worker' \\
+  plate-recognizer:'uv run --package plate-recognizer python -m plate_recognizer.main' \\
+  frontend:'pnpm --dir ../frontend dev'
+"""

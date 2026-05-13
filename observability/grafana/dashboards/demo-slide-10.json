@@ -1,0 +1,127 @@
+{
+  "title": "Demo - Slide 10",
+  "uid": "demo-slide-10",
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": ["logs"],
+  "time": {"from": "now-5m", "to": "now"},
+  "timezone": "browser",
+  "refresh": "5s",
+  "templating": {"list": []},
+  "annotations": {"list": []},
+  "panels": [
+    {
+      "type": "row",
+      "title": "The question: how many gate entries, broken down by decision?",
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 1},
+      "collapsed": false
+    },
+    {
+      "type": "stat",
+      "title": "Gate decisions (window)",
+      "description": "Total gate_entry_decision events in the selected time range.",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 0, "y": 1, "w": 6, "h": 5},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service=\"api\"} | logfmt | event=\"gate_entry_decision\" [$__range]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {"unit": "short", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}]}},
+        "overrides": []
+      },
+      "options": {"colorMode": "value", "graphMode": "area"}
+    },
+    {
+      "type": "stat",
+      "title": "Denials (window)",
+      "description": "Count of gate_entry_decision events whose decision starts with deny_.",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 6, "y": 1, "w": 6, "h": 5},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service=\"api\"} | logfmt | event=\"gate_entry_decision\" | decision=~\"deny_.*\" [$__range]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {"unit": "short", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}, {"color": "red", "value": 10}]}},
+        "overrides": []
+      },
+      "options": {"colorMode": "value", "graphMode": "area"}
+    },
+    {
+      "type": "piechart",
+      "title": "Decisions by outcome (window)",
+      "description": "The structured answer to the slide 9 question. Same data grep cannot reliably group.",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 12, "y": 1, "w": 12, "h": 10},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (decision) (count_over_time({service=\"api\"} | logfmt | event=\"gate_entry_decision\" [$__range]))",
+          "legendFormat": "{{decision}}"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "options": {
+        "legend": {"showLegend": true, "displayMode": "table", "placement": "right", "values": ["value", "percent"]},
+        "pieType": "donut",
+        "reduceOptions": {"calcs": ["sum"], "fields": "", "values": false}
+      }
+    },
+    {
+      "type": "table",
+      "title": "Counts by decision",
+      "description": "Same group-by as the donut, as a table.",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 0, "y": 6, "w": 12, "h": 5},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (decision) (count_over_time({service=\"api\"} | logfmt | event=\"gate_entry_decision\" [$__range]))",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {"defaults": {}, "overrides": []},
+      "options": {"showHeader": true}
+    },
+    {
+      "type": "timeseries",
+      "title": "Decisions per minute, by outcome",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 0, "y": 11, "w": 24, "h": 7},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (decision) (count_over_time({service=\"api\"} | logfmt | event=\"gate_entry_decision\" [1m]))",
+          "legendFormat": "{{decision}}"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "right"}}
+    },
+    {
+      "type": "row",
+      "title": "Same data, raw lines",
+      "gridPos": {"x": 0, "y": 18, "w": 24, "h": 1},
+      "collapsed": false
+    },
+    {
+      "type": "logs",
+      "title": "Raw gate decision lines",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 0, "y": 19, "w": 24, "h": 10},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=\"api\"} | logfmt | event=\"gate_entry_decision\""
+        }
+      ],
+      "options": {"showTime": true, "wrapLogMessage": true, "sortOrder": "Descending"}
+    }
+  ]
+}

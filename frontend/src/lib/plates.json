@@ -1,0 +1,50 @@
+[
+  {
+    "filename": "student-01.png",
+    "plate": "JW693MB",
+    "recognizable": true,
+    "role": "student"
+  },
+  {
+    "filename": "student-02.png",
+    "plate": "EB012CX",
+    "recognizable": true,
+    "role": "student"
+  },
+  {
+    "filename": "student-03.png",
+    "plate": "MK771GY",
+    "recognizable": true,
+    "role": "student"
+  },
+  {
+    "filename": "student-04.png",
+    "plate": "LW534DK",
+    "recognizable": true,
+    "role": "student"
+  },
+  {
+    "filename": "student-05.png",
+    "plate": "XB145SW",
+    "recognizable": true,
+    "role": "student"
+  },
+  {
+    "filename": "walkup-01.png",
+    "plate": "SA174SS",
+    "recognizable": true,
+    "role": "walkup"
+  },
+  {
+    "filename": "walkup-02.png",
+    "plate": "WT641NB",
+    "recognizable": true,
+    "role": "walkup"
+  },
+  {
+    "filename": "unknown-01.png",
+    "plate": null,
+    "recognizable": false,
+    "role": "unknown"
+  }
+]

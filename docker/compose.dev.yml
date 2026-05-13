@@ -1,0 +1,21 @@
+# Dev override: every app component runs on the host for maximum
+# iteration speed (api, worker, plate-recognizer, and the Vite dev
+# server). Docker is left with PostgreSQL and the observability stack only.
+#
+#   mise run dev
+#
+# Services here use the `donotstart` profile so compose won't launch
+# them; they only run if explicitly requested via `--profile donotstart`.
+
+services:
+  api:
+    profiles: [donotstart]
+
+  worker:
+    profiles: [donotstart]
+
+  plate-recognizer:
+    profiles: [donotstart]
+
+  frontend:
+    profiles: [donotstart]

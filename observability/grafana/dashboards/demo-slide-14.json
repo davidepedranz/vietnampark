@@ -1,0 +1,210 @@
+{
+  "title": "Demo - Slide 14",
+  "uid": "demo-slide-14",
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": ["analytics"],
+  "time": {"from": "now-5m", "to": "now"},
+  "timezone": "browser",
+  "refresh": "5s",
+  "templating": {"list": []},
+  "annotations": {"list": []},
+  "panels": [
+    {
+      "type": "row",
+      "title": "One events table, two audiences (client + server)",
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 1},
+      "collapsed": false
+    },
+    {
+      "type": "stat",
+      "title": "Events (window)",
+      "description": "Total rows in the events table within the selected time range.",
+      "datasource": {"type": "postgres", "uid": "postgresql"},
+      "gridPos": {"x": 0, "y": 1, "w": 6, "h": 5},
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS value FROM events WHERE $__timeFilter(timestamp)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {"unit": "short", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}]}},
+        "overrides": []
+      },
+      "options": {"colorMode": "value", "graphMode": "area", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}}
+    },
+    {
+      "type": "stat",
+      "title": "Client events",
+      "description": "Rows with source = 'client' (browser-emitted).",
+      "datasource": {"type": "postgres", "uid": "postgresql"},
+      "gridPos": {"x": 6, "y": 1, "w": 6, "h": 5},
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS value FROM events WHERE $__timeFilter(timestamp) AND source = 'client'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {"unit": "short", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]}},
+        "overrides": []
+      },
+      "options": {"colorMode": "value", "graphMode": "area", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}}
+    },
+    {
+      "type": "stat",
+      "title": "Server events",
+      "description": "Rows with source = 'server' (api-emitted).",
+      "datasource": {"type": "postgres", "uid": "postgresql"},
+      "gridPos": {"x": 12, "y": 1, "w": 6, "h": 5},
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS value FROM events WHERE $__timeFilter(timestamp) AND source = 'server'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {"unit": "short", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "orange", "value": null}]}},
+        "overrides": []
+      },
+      "options": {"colorMode": "value", "graphMode": "area", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}}
+    },
+    {
+      "type": "stat",
+      "title": "Distinct event types",
+      "description": "How many unique (source, type) pairs appear in the window.",
+      "datasource": {"type": "postgres", "uid": "postgresql"},
+      "gridPos": {"x": 18, "y": 1, "w": 6, "h": 5},
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(DISTINCT (source, type)) AS value FROM events WHERE $__timeFilter(timestamp)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {"unit": "short", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "purple", "value": null}]}},
+        "overrides": []
+      },
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}}
+    },
+    {
+      "type": "timeseries",
+      "title": "Events per minute, by source",
+      "description": "Client and server streams over time. Both write to the same table.",
+      "datasource": {"type": "postgres", "uid": "postgresql"},
+      "gridPos": {"x": 0, "y": 6, "w": 12, "h": 8},
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(timestamp, 1m), source AS metric, count(*) AS value FROM events WHERE $__timeFilter(timestamp) GROUP BY 1, source ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "short", "custom": {"drawStyle": "bars", "stacking": {"mode": "normal"}, "fillOpacity": 80, "lineWidth": 0}}, "overrides": []},
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"}}
+    },
+    {
+      "type": "piechart",
+      "title": "Top event types (window)",
+      "description": "Grouped by source + type. Same shape, different audience.",
+      "datasource": {"type": "postgres", "uid": "postgresql"},
+      "gridPos": {"x": 12, "y": 6, "w": 12, "h": 8},
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT source || '.' || type AS metric, count(*) AS value FROM events WHERE $__timeFilter(timestamp) GROUP BY 1 ORDER BY value DESC LIMIT 10"
+        }
+      ],
+      "transformations": [
+        {"id": "rowsToFields", "options": {"mappings": [{"fieldName": "metric", "handlerKey": "field.name"}, {"fieldName": "value", "handlerKey": "field.value"}]}}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "options": {
+        "legend": {"showLegend": true, "displayMode": "table", "placement": "right", "values": ["value", "percent"]},
+        "pieType": "donut",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}
+      }
+    },
+    {
+      "type": "row",
+      "title": "Drill into the payload (JSONB)",
+      "gridPos": {"x": 0, "y": 14, "w": 24, "h": 1},
+      "collapsed": false
+    },
+    {
+      "type": "bargauge",
+      "title": "Top pages viewed (client.page_view)",
+      "description": "payload->>'path' on client page_view events. The same row that powers product analytics also lives next to server events.",
+      "datasource": {"type": "postgres", "uid": "postgresql"},
+      "gridPos": {"x": 0, "y": 15, "w": 12, "h": 8},
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(payload->>'path', '(none)') AS path, count(*) AS views FROM events WHERE $__timeFilter(timestamp) AND source = 'client' AND type = 'page_view' GROUP BY 1 ORDER BY views DESC LIMIT 10"
+        }
+      ],
+      "transformations": [
+        {"id": "rowsToFields", "options": {"mappings": [{"fieldName": "path", "handlerKey": "field.name"}, {"fieldName": "views", "handlerKey": "field.value"}]}}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "continuous-GrYlRd"}}, "overrides": []},
+      "options": {"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": true, "valueMode": "color"}
+    },
+    {
+      "type": "bargauge",
+      "title": "Server outcomes (top types)",
+      "description": "What the backend wrote to the same table.",
+      "datasource": {"type": "postgres", "uid": "postgresql"},
+      "gridPos": {"x": 12, "y": 15, "w": 12, "h": 8},
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT type, count(*) AS n FROM events WHERE $__timeFilter(timestamp) AND source = 'server' GROUP BY 1 ORDER BY n DESC LIMIT 10"
+        }
+      ],
+      "transformations": [
+        {"id": "rowsToFields", "options": {"mappings": [{"fieldName": "type", "handlerKey": "field.name"}, {"fieldName": "n", "handlerKey": "field.value"}]}}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "continuous-BlPu"}}, "overrides": []},
+      "options": {"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": true, "valueMode": "color"}
+    },
+    {
+      "type": "row",
+      "title": "Raw rows: same shape, two sources",
+      "gridPos": {"x": 0, "y": 23, "w": 24, "h": 1},
+      "collapsed": false
+    },
+    {
+      "type": "table",
+      "title": "Latest events (raw)",
+      "description": "Most recent rows. Note that source, type, and payload are the only thing distinguishing client from server.",
+      "datasource": {"type": "postgres", "uid": "postgresql"},
+      "gridPos": {"x": 0, "y": 24, "w": 24, "h": 12},
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT timestamp, source, type, payload::text AS payload FROM events WHERE $__timeFilter(timestamp) ORDER BY timestamp DESC LIMIT 100"
+        }
+      ],
+      "fieldConfig": {"defaults": {}, "overrides": []},
+      "options": {"showHeader": true}
+    }
+  ]
+}

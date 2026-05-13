@@ -1,0 +1,30 @@
+[tool.uv.workspace]
+members = ["core", "plate-recognizer"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.7",
+    # ty is pre-1.0; pin an exact version once the env is up and running
+    "ty",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "G", "B", "PLC0415"]
+
+[tool.ruff.lint.per-file-ignores]
+# FastAPI's DI uses function-call defaults (Depends, Query, Header, Body)
+# idiomatically. The Annotated[...] alternative is more verbose for no
+# behavioural difference, so we accept B008 for routes and shared deps.
+"core/src/core/api/auth.py" = ["B008"]
+"core/src/core/api/routes/*.py" = ["B008"]
+"core/src/core/worker/app.py" = ["B008"]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
+
+[tool.ty.src]
+include = ["core/src", "plate-recognizer/src", "scripts"]

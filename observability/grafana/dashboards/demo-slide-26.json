@@ -1,0 +1,83 @@
+{
+  "title": "Demo - Slide 26",
+  "uid": "demo-slide-26",
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": ["metrics"],
+  "time": {"from": "now-5m", "to": "now"},
+  "timezone": "browser",
+  "refresh": "5s",
+  "annotations": {"list": []},
+  "templating": {"list": []},
+  "panels": [
+    {
+      "type": "text",
+      "title": "",
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 3},
+      "options": {
+        "mode": "markdown",
+        "content": "# Monitoring jobs - heartbeat pattern\n\nThe expiration worker writes `vietnam_park_expiration_last_success_timestamp_seconds` after every successful run. Age = `time() - <gauge>`. A stalled worker shows up as a climbing age; Prometheus's `ExpirationWorkerStale` rule fires once the age stays above 8 s for 2 s."
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Worker last-success age",
+      "description": "time() - vietnam_park_expiration_last_success_timestamp_seconds. Green under 8s, yellow at the alert threshold, red once the alert has been firing for a while.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 3, "w": 12, "h": 8},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - vietnam_park_expiration_last_success_timestamp_seconds",
+          "legendFormat": "age"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "yellow", "value": 8},
+              {"color": "red", "value": 10}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {"colorMode": "value", "graphMode": "area"}
+    },
+    {
+      "type": "timeseries",
+      "title": "Worker last-success age over time",
+      "description": "Same expression as the stat panel, plotted so the climb is visible in real time.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 3, "w": 12, "h": 8},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - vietnam_park_expiration_last_success_timestamp_seconds",
+          "legendFormat": "age"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 20},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "red", "value": 8}
+            ]
+          },
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "options": {"legend": {"showLegend": false}}
+    }
+  ]
+}

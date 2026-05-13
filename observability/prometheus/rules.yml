@@ -1,0 +1,24 @@
+groups:
+  - name: vietnampark
+    rules:
+      # Silent-failure demo: features.md section 11.
+      # The worker writes vietnam_park_expiration_last_success_timestamp_seconds
+      # after every successful run. If failure injection is on, the gauge goes
+      # stale and this alert fires.
+      #
+      # Thresholds are intentionally tight so the lecture demo fits in seconds,
+      # not minutes. Paired with worker_interval_seconds = 2s (docker-compose):
+      # the gauge is < 2s old when healthy, exceeds 8s within ~8s of failure
+      # injection, and the `for: 2s` clause flips the alert to Firing at ~10s.
+      # A production deployment would loosen both ends.
+      - alert: ExpirationWorkerStale
+        expr: time() - vietnam_park_expiration_last_success_timestamp_seconds > 8
+        for: 2s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Expiration worker has not succeeded in over 8s"
+          description: |
+            The reservation-expiration worker has been stale for
+            {{ $value | humanizeDuration }}. The job is silently failing or
+            the worker process is down.

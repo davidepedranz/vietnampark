@@ -1,0 +1,15 @@
+# Local sink so we can show "this would page someone" without leaking out.
+# The webhook target is unreachable on purpose; Alertmanager keeps the alert
+# active and visible in its UI, which is what the lecturer points at on stage.
+
+route:
+  receiver: local-sink
+  group_wait: 0s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: local-sink
+    webhook_configs:
+      - url: http://localhost:9999/sink
+        send_resolved: true

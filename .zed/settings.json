@@ -1,0 +1,8 @@
+{
+  "languages": {
+    "Python": {
+      "formatter": "language_server",
+      "language_servers": ["!basedpyright", "!pylsp", "!pyright", "ruff", "ty"]
+    }
+  }
+}
