@@ -1,8 +1,6 @@
 import uvicorn
 
-from plate_recognizer.app import create_app
 from plate_recognizer.settings import PlateRecognizerSettings
-from plate_recognizer.shared.logging import configure_logging
 
 
 def main() -> None:
@@ -11,18 +9,15 @@ def main() -> None:
     """
 
     settings = PlateRecognizerSettings()
-    configure_logging(
-        service="plate-recognizer",
-        mode=settings.mode,
-        loki_url=settings.loki_url,
-    )
 
     uvicorn.run(
-        create_app(settings),
+        app="plate_recognizer.app:create_app",
         host=settings.plate_recognizer_host,
         port=settings.plate_recognizer_port,
         log_config=None,
         access_log=False,
+        reload=True,
+        factory=True,
     )
 
 
